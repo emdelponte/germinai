@@ -1,4 +1,4 @@
-// Checks GerminAI on its own drawn example field: 24 spores, 14 with a long germ
+// Checks GerminAI2 on its own drawn example field: 24 spores, 14 with a long germ
 // tube, 3 with a stub, 7 with none. Runs from file:// with the network blocked.
 const { chromium } = require('playwright');
 const path = require('path');

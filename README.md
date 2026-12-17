@@ -1,4 +1,4 @@
-# GerminAI
+# GerminAI2
 
 Counts germinated spores in a microscope field photo, in the browser.
 

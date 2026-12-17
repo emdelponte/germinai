@@ -1,5 +1,5 @@
 {
-  "name": "germinai",
+  "name": "germinai2",
   "private": true,
   "version": "0.1.0",
   "description": "Counts germinated spores in a microscope field photo, in the browser",
