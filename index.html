@@ -8,7 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0f1210;--panel:#181c19;--ink:#eef1ee;--mute:#9aa39d;--line:#2a302c;--leaf:#5fc27f;--rust:#e07a3f;--hot:#ff2fb3}
+:root{color-scheme:dark;--bg:#0f1210;--panel:#181c19;--ink:#eef1ee;--mute:#9aa39d;--line:#2a302c;--leaf:#5fc27f;--rust:#e07a3f;--hot:#ff2fb3;
+  /* Okabe-Ito, safe for every kind of colour blindness; they also differ in lightness */
+  --germ:#f0e442;--nogerm:#d55e00;--out:#9d9d9d}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -28,7 +30,7 @@ h1 b{color:var(--leaf)}
 #stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #eye{position:absolute;right:8px;bottom:8px;min-height:36px;padding:0 12px;font-size:14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:2px solid transparent;z-index:2}
 .sev{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:10px}
-.sev strong{font:700 44px/1 "Space Grotesk",system-ui,sans-serif;color:var(--rust);font-variant-numeric:tabular-nums}
+.sev strong{font:700 44px/1 "Space Grotesk",system-ui,sans-serif;color:var(--germ);font-variant-numeric:tabular-nums}
 .sev span{font-size:16px;font-variant-numeric:tabular-nums}
 .sev small{font-size:14px;color:var(--mute);width:100%}
 .panel{display:flex;flex-direction:column;gap:12px}
@@ -101,9 +103,9 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
 <section class="panel" aria-label="Controls">
   <p class="ins" id="ins">Tap a spore to correct it: germinated, not germinated, or left out.</p>
   <div class="key">
-    <span><i style="background:#5fc27f"></i>Germinated</span>
-    <span><i style="background:#e07a3f"></i>Not germinated</span>
-    <span><i style="background:#8891b0"></i>Left out</span>
+    <span><i style="background:var(--germ)"></i>Germinated — solid line</span>
+    <span><i style="background:var(--nogerm)"></i>Not germinated — dashed</span>
+    <span><i style="background:var(--out)"></i>Left out — dotted</span>
   </div>
   <div class="grid2">
     <label class="fld">Objective<select id="obj"><option>4×</option><option>10×</option><option>20×</option><option selected>40×</option><option>100×</option></select></label>
@@ -400,22 +402,47 @@ function readout() {
 }
 
 // ---------- drawing ----------
+// paints a square of side n centred on pixel q
+function stamp(o32, W, H, q, n, col) {
+  const x = q % W, y = (q / W) | 0, h = n >> 1;
+  for (let dy = -h; dy <= n - 1 - h; dy++) {
+    const yy = y + dy; if (yy < 0 || yy >= H) continue;
+    for (let dx = -h; dx <= n - 1 - h; dx++) {
+      const xx = x + dx; if (xx < 0 || xx >= W) continue;
+      o32[yy * W + xx] = col;
+    }
+  }
+}
 function draw() {
   if (!S.W) return;
   const W = S.W, H = S.H;
   const id = octx.createImageData(W, H), o32 = new Uint32Array(id.data.buffer);
   if (showOv && S.labels) {
-    const GERM = 0xff7fc25f, NO = 0xff3f7ae0, OUT = 0xffb09188;     // ABGR
+    // Okabe-Ito colours, as ABGR. They differ in hue and in lightness, and the
+    // line is solid, dashed or dotted, so the three states read without colour too.
+    const GERM = 0xff42e4f0, NO = 0xff005ed5, OUT = 0xff9d9d9d;
+    const HALO = 0xd0101010;                            // a dark rim, so the line shows on a pale field
+    const line = Math.max(2, Math.round(Math.min(W, H) / 420));
+    const rim = line + 2;
+    const edges = [];
     for (const o of S.objs) {
       const col = isOut(o) ? OUT : isGerm(o) ? GERM : NO;
+      const dash = isOut(o) ? 2 : isGerm(o) ? 0 : 1;    // solid / dashed / dotted
+      const px = [];
       for (const q of o.px) {
         const x = q % W, y = (q / W) | 0;
         if (x > 0 && x < W - 1 && y > 0 && y < H - 1 &&
             S.labels[q - 1] === o.id && S.labels[q + 1] === o.id && S.labels[q - W] === o.id && S.labels[q + W] === o.id) continue;
-        o32[q] = col;
-        if (x < W - 1) o32[q + 1] = col;
-        if (y < H - 1) o32[q + W] = col;
+        px.push(q);
       }
+      edges.push({ px, col, dash });
+      for (const q of px) stamp(o32, W, H, q, rim, HALO);
+    }
+    for (const e of edges) for (const q of e.px) {
+      const x = q % W, y = (q / W) | 0;
+      if (e.dash === 1 && ((x + y) % 16) >= 9) continue;          // dashed
+      if (e.dash === 2 && ((x + y) % 10) >= 3) continue;          // dotted
+      stamp(o32, W, H, q, line, e.col);
     }
   }
   octx.putImageData(id, 0, 0);
